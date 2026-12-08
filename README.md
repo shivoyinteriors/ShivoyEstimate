@@ -30,4 +30,5 @@ Open http://localhost:3000. Without `MONGODB_URI` it runs with temporary memory 
 - `server.js` – API + MongoDB (collections: `estimates`, `settings`)
 - `public/index.html` – the whole website, including the management screen and default catalog
 - `public/logo.png` – your Shivoy Interior logo
+- `public/Shivoy_Product_altron.pdf` – appended to downloaded estimates for Darnel 18 mm and 19 mm plywood
 - Default plywood brands and their benefits are in `DEFAULT_PLY` in `index.html`; saved management changes override these defaults.
