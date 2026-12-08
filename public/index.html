@@ -39,7 +39,7 @@ details summary{cursor:pointer;font-weight:600}
 #prev td,#prev th{border:1px solid var(--line);text-align:center}#prev th{background:var(--ink)}#prev table{min-width:0}#prev tr.tot td{background:var(--gold);font-weight:700;font-size:16px}
 @media print{#setup{display:none}body{background:#fff}.noprint,.btn.x,td.x,th.x{display:none!important}.card{border:0;padding:0}input,select{border:0;padding:2px;appearance:none;-webkit-appearance:none}.wrap{padding:0}}
 
-</style><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script></head><body><div class="wrap"><div id="setup" class="card"><img class="logo2" alt="Shivoy Interior"><h2 style="text-align:center;margin:6px 0 16px">New Estimate</h2>
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script></head><body><div class="wrap"><div id="setup" class="card"><img class="logo2" alt="Shivoy Interior"><h2 style="text-align:center;margin:6px 0 16px">New Estimate</h2>
 <div class="meta" style="grid-template-columns:1fr"><div><label>Client Name</label><input id="s_client" placeholder="e.g. Mr. Mayurbhai"></div><div><label>Date</label><input id="s_date" type="date"></div><div><label>Address</label><input id="s_contact" placeholder="Client address"></div></div>
 <label style="margin-top:16px">Select Plywood</label><div class="plys" id="plys"></div>
 <button class="btn d big" id="enter">Enter →</button><button class="btn big" id="ratesBtn" style="margin-top:8px">Saved Rates</button><button class="btn big" id="manageBtnSetup" style="margin-top:8px">⚙ Manage all data</button>
@@ -353,6 +353,21 @@ const W1=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten
 const two=n=>n<20?W1[n]:W2[Math.floor(n/10)]+(n%10?" "+W1[n%10]:""),three=n=>(n>99?W1[Math.floor(n/100)]+" Hundred"+(n%100?" ":""):"")+(n%100?two(n%100):"");
 function words(n){n=Math.round(n);if(!n)return"Zero";let s="";const cr=Math.floor(n/1e7),lk=Math.floor(n/1e5)%100,th=Math.floor(n/1e3)%100,r=n%1000;if(cr)s+=two(cr%100)+" Crore ";if(lk)s+=two(lk)+" Lakh ";if(th)s+=two(th)+" Thousand ";if(r)s+=three(r);return s.trim()}
 const TAG="The place where you get your dream interior";
+function hasDarnel18Or19MmPlywood(){
+ const identity=(S.ply+" "+((PLY[S.ply]&&PLY[S.ply].label)||"")).toUpperCase();
+ return /\bDARNEL\b/.test(identity)&&/\b(?:18|19)\s*MM\b/.test(identity)
+}
+async function appendDarnelAppendix(blob){
+ if(!hasDarnel18Or19MmPlywood())return blob;
+ if(!window.PDFLib)throw new Error("PDF joining library is unavailable.");
+ const response=await fetch("/Shivoy_Product_altron.pdf");
+ if(!response.ok)throw new Error("Could not load the Darnel product details PDF.");
+ const {PDFDocument}=window.PDFLib,base=await PDFDocument.load(await blob.arrayBuffer()),appendix=await PDFDocument.load(await response.arrayBuffer());
+ if(appendix.getPageCount()!==2)throw new Error("The Darnel product details PDF must contain two pages.");
+ const pages=await base.copyPages(appendix,appendix.getPageIndices());
+ pages.forEach(page=>base.addPage(page));
+ return new Blob([await base.save()],{type:"application/pdf"})
+}
 function showPrev(){const L=collect(),sum=L.reduce((a,r)=>a+r.tot,0),p=PLY[S.ply],lg=document.querySelector(".head .logo").src;
  $("sheet").innerHTML=`<div class="head"><img class="logo" src="${lg}" alt=""></div><div class="sh-tag">${TAG}</div><div class="sh-line"></div><div class="sh-title">ESTIMATE</div>
  <div class="sh-info"><div><b>Client:</b> ${he(S.client)}</div><div><b>Date:</b> ${fd(S.date)}</div><div><b>Address:</b> ${he(S.contact)||"-"}</div><div><b>Plywood:</b> ${he(S.ply)}</div></div>
@@ -375,7 +390,7 @@ async function makePdf(){const L=collect(),sum=L.reduce((a,r)=>a+r.tot,0),p=PLY[
  const box=(t,ls)=>{const hh=9+ls.length*5;if(y2+hh>278){doc.addPage();y2=15}doc.setFillColor(250,247,241);doc.rect(10,y2,190,hh,"F");doc.setFillColor(...G);doc.rect(10,y2,1.6,hh,"F");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(...D);doc.text(t,15,y2+6);doc.setFont("helvetica","normal");doc.setFontSize(9);ls.forEach((x,i)=>doc.text(x,15,y2+12+i*5));y2+=hh+5};
  box("Terms & Notes",doc.splitTextToSize(S.notes||"-",180));box(p.label+" - Details & Benefits",p.benefits.map(b=>"- "+b));
  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont("helvetica","italic");doc.setFontSize(8);doc.setTextColor(...GD);doc.text("Shivoy Interior - "+TAG,105,290,{align:"center"});doc.text("Page "+i+" of "+n,200,290,{align:"right"})}
- return doc.output("blob")}
+ return appendDarnelAppendix(doc.output("blob"))}
 /* ---- saved rates ---- */
 const RK="shivoy_rates";let RATES=BOOT.rates||{};
 const saveRates=()=>api("PUT","/api/rates",RATES);
