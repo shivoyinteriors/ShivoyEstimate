@@ -67,7 +67,7 @@ details summary{cursor:pointer;font-weight:600}
 <div class="card"><h3 style="margin:0 0 6px" id="plyTitle"></h3><ul class="ben" id="ben"></ul></div>
 </div></div>
 <div id="manage" class="wrap" hidden><div class="bar noprint" style="margin:0 0 10px"><button class="btn" id="manageBack">← Back</button><button class="btn d" id="manageSave">Save all changes</button><span class="hint" id="manageStatus" style="align-self:center"></span></div>
-<div class="card"><h3>Manage plywood brands</h3><p class="hint">Control the plywood choices, estimate labels, and benefits shown on the estimate.</p><div id="plyAdmin"></div><button class="btn" id="plyAdd">+ Add plywood brand</button></div>
+<div class="card"><h3>Manage plywood brands</h3><p class="hint">Control the plywood choices, estimate labels, and benefits shown on the estimate.</p><div id="plyAdmin"></div><button class="btn" id="plyBrandAdd">+ Add plywood brand</button></div>
 <div class="card"><h3>Manage section options</h3><p class="hint">One option per line. For HDF / MDF thickness, use a value like <b>H.D.F|6</b> (type, separator, thickness). Adhesive rows use <b>COMPANY|PRODUCT|SIZE</b>.</p><div class="sz" id="optionAdmin"></div></div>
 <div class="card"><h3>Manage size lists</h3><p class="hint">One size per line. Plywood, HDF, MDF, ACP & Flexible use the size to calculate area.</p><div class="sz" id="sizeAdmin"></div></div>
 <div class="card"><h3>Manage saved products</h3><p class="hint">Edit or remove products available in the item selectors. Product rates apply to new estimates.</p><div class="tw"><table><thead><tr><th>Section</th><th>Product name</th><th>Company</th><th>Size</th><th>Rate</th><th></th></tr></thead><tbody id="productAdmin"></tbody></table></div><button class="btn" id="productAdd">+ Add product</button></div>
@@ -353,12 +353,12 @@ const W1=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten
 const two=n=>n<20?W1[n]:W2[Math.floor(n/10)]+(n%10?" "+W1[n%10]:""),three=n=>(n>99?W1[Math.floor(n/100)]+" Hundred"+(n%100?" ":""):"")+(n%100?two(n%100):"");
 function words(n){n=Math.round(n);if(!n)return"Zero";let s="";const cr=Math.floor(n/1e7),lk=Math.floor(n/1e5)%100,th=Math.floor(n/1e3)%100,r=n%1000;if(cr)s+=two(cr%100)+" Crore ";if(lk)s+=two(lk)+" Lakh ";if(th)s+=two(th)+" Thousand ";if(r)s+=three(r);return s.trim()}
 const TAG="The place where you get your dream interior";
-function hasDarnel18Or19MmPlywood(){
+function hasDarnelPlywood(){
  const identity=(S.ply+" "+((PLY[S.ply]&&PLY[S.ply].label)||"")).toUpperCase();
- return /\bDARNEL\b/.test(identity)&&/\b(?:18|19)\s*MM\b/.test(identity)
+ return /\bDARNEL\b/.test(identity)
 }
 async function appendDarnelAppendix(blob){
- if(!hasDarnel18Or19MmPlywood())return blob;
+ if(!hasDarnelPlywood())return blob;
  if(!window.PDFLib)throw new Error("PDF joining library is unavailable.");
  const response=await fetch("/Shivoy_Product_altron.pdf");
  if(!response.ok)throw new Error("Could not load the Darnel product details PDF.");
@@ -441,7 +441,7 @@ function renderAdmin(){
 function openManager(from){managerFrom=from;$("setup").hidden=true;$("est").hidden=true;$("rates").hidden=true;$("manage").hidden=false;$("manageStatus").textContent="";renderAdmin();scrollTo(0,0)}
 $("manageBtnSetup").onclick=()=>openManager("setup");$("manageBtnEst").onclick=()=>openManager("est");
 $("manageBack").onclick=()=>{$("manage").hidden=true;if(managerFrom==="est")$("est").hidden=false;else $("setup").hidden=false};
-$("plyAdd").onclick=()=>{const i=$("plyAdmin").querySelectorAll("[data-ply-row]").length;$("plyAdmin").insertAdjacentHTML("beforeend",`<div class="card" data-ply-row="${i}"><div class="meta"><div><label>Brand / thickness key</label><input data-ply="name" placeholder="e.g. NEW BRAND 18MM"></div><div><label>Estimate label</label><input data-ply="label" placeholder="e.g. 18MM NEW BRAND PLY"></div><div style="grid-column:1/-1"><label>Benefits (one per line)</label><textarea rows="4" data-ply="benefits"></textarea></div></div><button class="btn x" data-ply-del="${i}">Remove plywood</button></div>`);};
+$("plyBrandAdd").onclick=()=>{const i=$("plyAdmin").querySelectorAll("[data-ply-row]").length;$("plyAdmin").insertAdjacentHTML("beforeend",`<div class="card" data-ply-row="${i}"><div class="meta"><div><label>Brand / thickness key</label><input data-ply="name" placeholder="e.g. NEW BRAND 18MM"></div><div><label>Estimate label</label><input data-ply="label" placeholder="e.g. 18MM NEW BRAND PLY"></div><div style="grid-column:1/-1"><label>Benefits (one per line)</label><textarea rows="4" data-ply="benefits"></textarea></div></div><button class="btn x" data-ply-del="${i}">Remove plywood</button></div>`);};
 $("plyAdmin").addEventListener("click",e=>{const i=e.target.dataset.plyDel;if(i!=null){e.target.closest("[data-ply-row]").remove()}});
 $("productAdd").onclick=()=>{$("productAdmin").insertAdjacentHTML("beforeend",`<tr><td><select data-product-field="section"><option value="other">Other items</option><option value="jointRows">Wood Joint</option><option value="pattiRows">Wood Patti</option><option value="lpRows">S.S Screw</option><option value="sdRows">Self Drilling Screw</option><option value="ckRows">Cotted Khilli</option><option value="gpRows">Grinder Paper</option><option value="wpRows">Wall Plug</option><option value="lcRows">L-Corner</option></select></td><td><input data-product-field="name" placeholder="Product name"></td><td><input data-product-field="company" placeholder="Company (optional)"></td><td><input data-product-field="size" placeholder="Size"></td><td><input type="number" min="0" step="any" data-product-field="rate" placeholder="Rate"></td><td><button class="btn x" data-product-del="new">Remove</button></td></tr>`)}
 $("productAdmin").addEventListener("click",e=>{if(e.target.dataset.productDel!=null)e.target.closest("tr").remove()});
