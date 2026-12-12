@@ -68,6 +68,7 @@ async function setSetting(key, value) {
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: "server error" }); });
 app.get("/api/health", (req, res) => res.json({ ok: true, mongo: !!estCol }));
 app.get("/api/bootstrap", wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
   res.json({
     estimates: await listEstimates(),
     rates: (await getSetting("rates")) || {},

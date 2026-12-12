@@ -41,7 +41,7 @@ details summary{cursor:pointer;font-weight:600}
 
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script></head><body><div class="wrap"><div id="setup" class="card"><img class="logo2" alt="Shivoy Interior"><h2 style="text-align:center;margin:6px 0 16px">New Estimate</h2>
 <div class="meta" style="grid-template-columns:1fr"><div><label>Client Name</label><input id="s_client" placeholder="e.g. Mr. Mayurbhai"></div><div><label>Date</label><input id="s_date" type="date"></div><div><label>Address</label><input id="s_contact" placeholder="Client address"></div></div>
-<label style="margin-top:16px">Select Plywood</label><div class="plys" id="plys"></div>
+<label style="margin-top:16px">Select Plywood</label><div class="plys" id="plys"></div><div id="plyStatus" class="hint" role="status" aria-live="polite"></div>
 <button class="btn d big" id="enter">Enter →</button><button class="btn big" id="ratesBtn" style="margin-top:8px">Saved Rates</button><button class="btn big" id="manageBtnSetup" style="margin-top:8px">⚙ Manage all data</button>
 <h3 style="margin:24px 0 4px">Previous Estimates</h3><div id="hist"></div></div>
 <div id="est" hidden>
@@ -77,7 +77,7 @@ details summary{cursor:pointer;font-weight:600}
 <div id="prev" class="wrap" hidden><div class="noprint bar" style="margin:0 0 10px"><button class="btn" id="pback">← Back to edit</button><button class="btn d" id="pdfBtn">⬇ Download PDF</button><button class="btn" id="pply">Another plywood →</button><button class="btn" id="pprint">🖨 Print</button><span id="pmsg" class="hint" style="align-self:center"></span></div><div class="card sheet" id="sheet"></div></div>
 <script>
 (async()=>{const api=(m,u,b)=>fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).catch(()=>{});
-const BOOT=await fetch("/api/bootstrap").then(r=>r.json()).catch(()=>({estimates:[],rates:{},config:null,products:[]}));const SHARED_CONFIG=BOOT.config||{};let ESTS=BOOT.estimates||[];
+const BOOT=await fetch("/api/bootstrap",{cache:"no-store"}).then(r=>r.json()).catch(()=>({estimates:[],rates:{},config:null,products:[]}));const SHARED_CONFIG=BOOT.config||{};let ESTS=BOOT.estimates||[];
 let productCatalog=Array.isArray(BOOT.products)?BOOT.products.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"):[];
 const CATALOG=BOOT.catalog||{};
 const configuredList=(key,fallback)=>Array.isArray(CATALOG.options&&CATALOG.options[key])?CATALOG.options[key]:fallback;
@@ -160,11 +160,31 @@ const DEFAULT_PLY={
 let PLY=CATALOG.plywood&&Object.keys(CATALOG.plywood).length?CATALOG.plywood:DEFAULT_PLY;
 if(!PLY[S.ply])S.ply=Object.keys(PLY)[0]||"DARNEL 18MM";let newPly=S.ply;
 document.querySelector("#setup .logo2").src=document.querySelector(".head .logo").src;
-function renderPlywoodSelects(){$("plys").innerHTML=Object.keys(PLY).map(k=>`<label><input type="radio" name="ply" value="${esc(k)}" ${k===S.ply?"checked":""}>${esc(k)}</label>`).join("");$("plysel").innerHTML=Object.keys(PLY).map(k=>`<option value="${esc(k)}" ${k===S.ply?"selected":""}>${esc(k)}</option>`).join("");document.querySelectorAll('input[name=ply]').forEach(r=>r.onchange=()=>{newPly=r.value})}
+function plywoodOptionLabel(key){const label=PLY[key]&&PLY[key].label;return label&&label!==key?`${label} (${key})`:key}
+function renderPlywoodSelects(){$("plys").innerHTML=Object.keys(PLY).map(k=>`<label><input type="radio" name="ply" value="${esc(k)}" ${k===S.ply?"checked":""}>${esc(plywoodOptionLabel(k))}</label>`).join("");$("plysel").innerHTML=Object.keys(PLY).map(k=>`<option value="${esc(k)}" ${k===S.ply?"selected":""}>${esc(plywoodOptionLabel(k))}</option>`).join("");document.querySelectorAll('input[name=ply]').forEach(r=>r.onchange=()=>{newPly=r.value})}
 renderPlywoodSelects();
 ["client","date","contact"].forEach(k=>{$("s_"+k).value=k==="date"?new Date().toISOString().slice(0,10):""});
 if(!$("s_date").value)$("s_date").value=new Date().toISOString().slice(0,10);
 function showBen(){const p=PLY[S.ply];if(!p)return;$("plyTitle").textContent=p.label+" – Details & Benefits";$("ben").innerHTML=p.benefits.map(b=>`<li>${esc(b)}</li>`).join("")}
+let refreshingPlywoodChoices=false;
+async function refreshPlywoodChoices(){
+ const response=await fetch("/api/bootstrap",{cache:"no-store"});
+ if(!response.ok)throw new Error(`Server returned ${response.status} while refreshing plywood.`);
+ const latest=await response.json(),saved=latest.catalog&&latest.catalog.plywood;
+ if(!saved||typeof saved!=="object"||Array.isArray(saved)||!Object.keys(saved).length)return false;
+ const changed=JSON.stringify(PLY)!==JSON.stringify(saved);
+ PLY=saved;CATALOG.plywood=saved;
+ if(!PLY[newPly])newPly=PLY[S.ply]?S.ply:Object.keys(PLY)[0];
+ S.ply=newPly;renderPlywoodSelects();
+ return changed
+}
+window.addEventListener("focus",async()=>{
+ if(refreshingPlywoodChoices||inEst||$("setup").hidden||!$("manage").hidden)return;
+ refreshingPlywoodChoices=true;
+ try{$("plyStatus").textContent=await refreshPlywoodChoices()?"Plywood list refreshed from saved data.":""}
+ catch(error){console.error("Could not refresh plywood choices:",error);$("plyStatus").textContent="Could not refresh plywood list. Reload the page and try again."}
+ finally{refreshingPlywoodChoices=false}
+});
 function setPly(k){const old=S.ply;if(k===old){$("plysel").value=k;return}
  S.plyRates=S.plyRates||{};const m={};(S.plyRows||[]).forEach(r=>{m[r.t]=r.rate});S.plyRates[old]=m;
  S.ply=k;if(S.plyRows&&S.plyRows[0])S.plyRows[0].t=(k.match(/(\d+)MM/)||[])[1]||"18";
