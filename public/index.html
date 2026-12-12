@@ -451,7 +451,7 @@ $("manageSave").onclick=async()=>{
  const status=$("manageStatus");status.textContent="Saving…";
  try{
   const nextPly={};
-  $("plyAdmin").querySelectorAll("[data-ply-row]").forEach(row=>{const name=row.querySelector('[data-ply="name"]').value.trim(),label=row.querySelector('[data-ply="label"]').value.trim(),benefits=textLines(row.querySelector('[data-ply="benefits"]').value);if(name&&label)nextPly[name]={label,benefits}});
+ $("plyAdmin").querySelectorAll("[data-ply-row]").forEach(row=>{const name=row.querySelector('[data-ply="name"]').value.trim(),label=row.querySelector('[data-ply="label"]').value.trim(),benefits=textLines(row.querySelector('[data-ply="benefits"]').value);if(!name||!label)throw new Error("Fill in both the brand/thickness key and estimate label for every plywood row, or remove the empty row.");if(nextPly[name])throw new Error(`Duplicate plywood brand key: ${name}.`);nextPly[name]={label,benefits}});
   if(!Object.keys(nextPly).length)throw new Error("Add at least one plywood brand with a name and label.");
   const nextCatalog={...CATALOG,plywood:nextPly,options:{...(CATALOG.options||{})}};
   OPTION_BINDINGS.forEach(f=>{nextCatalog.options[f.key]=textLines(document.querySelector(`[data-option="${f.key}"]`).value)});
@@ -475,7 +475,7 @@ $("manageSave").onclick=async()=>{
   OPTION_BINDINGS.forEach(f=>{if(f.key in nextCatalog.options)f.set(nextCatalog.options[f.key])});renderLpCompanies();
   if(!PLY[S.ply])S.ply=Object.keys(PLY)[0];if(!PLY[newPly])newPly=S.ply;renderPlywoodSelects();$("plysel").value=S.ply;showBen();
   const company=$("lpCompany").value;if(!S.screwSizes.lpRows)S.screwSizes.lpRows=[];renderLpCompanies();$("lpCompany").value=SCR.lpRows.companies.includes(company)?company:(SCR.lpRows.companies[0]||"");
-  renderSecs();renderW();renderX();renderA();renderPine();renderSavedSelectors();renderAdmin();status.textContent="Saved. New estimates will use these settings.";
+  renderSecs();renderW();renderX();renderA();renderPine();renderSavedSelectors();renderAdmin();status.textContent=`Saved. ${Object.keys(PLY).length} plywood brands are available in the selectors.`;
  }catch(error){console.error("Could not save managed data:",error);status.textContent=error.message||"Could not save settings. Please retry."}
 };
 $("print").onclick=showPrev;
